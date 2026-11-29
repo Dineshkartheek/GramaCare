@@ -1,0 +1,82 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+  body {
+    @apply bg-white text-slate-800 font-sans text-base antialiased;
+    /* 16px minimum: important for low-literacy and older users. */
+    font-size: 16px;
+  }
+  :focus-visible {
+    @apply outline-none ring-4 ring-brand-300 ring-offset-2;
+  }
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3 text-base font-bold transition
+           disabled:cursor-not-allowed disabled:opacity-60 min-h-[48px];
+  }
+  .btn-primary {
+    @apply btn bg-brand-600 text-white shadow-sm hover:bg-brand-700 active:bg-brand-800;
+  }
+  .btn-secondary {
+    @apply btn border-2 border-brand-600 bg-white text-brand-700 hover:bg-brand-50;
+  }
+  .btn-danger {
+    @apply btn bg-red-600 text-white hover:bg-red-700;
+  }
+  .card {
+    @apply rounded-2xl border border-slate-100 bg-white p-6 shadow-card;
+  }
+  .input {
+    @apply w-full rounded-xl border-2 border-slate-200 bg-white px-4 py-3 text-base text-slate-900
+           placeholder:text-slate-400 focus:border-brand-500;
+  }
+  .label {
+    @apply mb-1.5 block text-sm font-bold text-slate-700;
+  }
+  .badge {
+    @apply inline-flex items-center gap-1 rounded-full px-3 py-1 text-sm font-bold;
+  }
+}
+
+/* Keep motion gentle by default. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Low-bandwidth mode: fewer visual effects, system fonts, no heavy blur.
+   The app already uses inline SVG icons, so there are no large images to skip. */
+.low-bandwidth {
+  scroll-behavior: auto;
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+.low-bandwidth *,
+.low-bandwidth *::before,
+.low-bandwidth *::after {
+  animation: none !important;
+  transition: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+.low-bandwidth .card {
+  box-shadow: none !important;
+  border-color: #cbd5e1 !important;
+}
+.low-bandwidth .btn,
+.low-bandwidth .badge {
+  box-shadow: none !important;
+}
+.low-bandwidth .decorative-only {
+  display: none !important;
+}
