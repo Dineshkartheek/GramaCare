@@ -2,7 +2,7 @@
 
 A Smart India Hackathon project: a low-bandwidth, multilingual telemedicine platform that lets rural patients find doctors, book video consultations, upload reports, receive digital prescriptions and check symptoms, with an admin console for doctor approvals and platform oversight.
 
-> **Build status:** All 5 phases complete. Auth and role-based access, doctor discovery and double-booking-safe appointments, Jitsi video rooms, protected report uploads, PDF prescriptions, a rule-based symptom checker, low-bandwidth mode, an installable PWA and the admin console are all implemented and verified.
+> **Build status:** All 5 phases complete, in a **single deployable root**. Auth and role-based access, doctor discovery and double-booking-safe appointments, Jitsi video rooms, protected report uploads, PDF prescriptions, a rule-based symptom checker, low-bandwidth mode, an installable PWA and the admin console are all implemented and verified.
 
 ---
 
@@ -10,36 +10,53 @@ A Smart India Hackathon project: a low-bandwidth, multilingual telemedicine plat
 
 Requirements: **Node.js 18+** (Node 24 recommended) and npm. No database server needed — SQLite is a local file.
 
-```powershell
-# 1. Install dependencies for the root, server and client
-npm run setup
+There is **one `package.json` at the project root** — the API and React client are not separate installations.
 
-# 2. (Optional) create env files — defaults work out of the box for local development
-copy .env.example server\.env
-copy .env.example client\.env
+```powershell
+# 1. Install every dependency once
+npm install
+
+# 2. (Optional) create a single .env — defaults work out of the box locally
+copy .env.example .env
 
 # 3. Load demo data (admin, doctors, patients, sample appointments)
 npm run seed
 
-# 4. Start API + React app together
+# 4. Development: API on 5000, Vite on 5173 (proxies /api to the API)
 npm run dev
 ```
 
 - Frontend: <http://localhost:5173>
 - API health check: <http://localhost:5000/health>
 
-If npm 11 blocks install scripts for native packages, allow them once with
-`npm approve-scripts --allow-scripts-pending` inside `server/` and `client/`.
+If npm 11 blocks install scripts for native packages, allow them once from the root with
+`npm approve-scripts --allow-scripts-pending`.
+
+### Deploy as one service
+
+The same root produces a **single Node process** that serves both the API and the built React app:
+
+```powershell
+npm install
+npm run build
+npm start
+```
+
+- Set `PORT` (most platforms inject it) and a strong `JWT_SECRET`.
+- Open the single deployed URL: the UI, `/health`, `/api/*`, deep links and PWA files all come from that one port.
+- Mount a persistent volume at `server/data` for SQLite and `server/uploads` for reports; without it, seeded data and uploads are lost on redeploy.
+- No `CLIENT_URL`/CORS tuning is needed — the browser calls the same origin.
 
 ### Useful commands
 
 | Command | What it does |
 |---|---|
-| `npm run dev` | Runs server + client with hot reload (single command) |
+| `npm install` | Installs all API + client dependencies in one root |
+| `npm run dev` | Runs server + client with hot reload (Vite proxies `/api`) |
 | `npm run seed` | Seeds demo data into an empty database |
 | `npm run seed:reset` | Clears and re-seeds the database |
-| `npm run build` | Production build of the client |
-| `npm start` | Starts the API in production mode |
+| `npm run build` | Builds the client into `/dist` |
+| `npm start` | Serves `/dist` **and** the API from one Express process |
 
 ---
 
@@ -99,7 +116,7 @@ The login page also has one-tap demo buttons for admin, doctor and patient.
 - **Meetings & files:** Jitsi Meet public rooms, Multer uploads (PDF/JPG/PNG, 5 MB limit), pdfKit-generated prescriptions
 - **Guidance & offline:** transparent rule-based symptom triage, low-bandwidth mode, installable PWA with an offline app shell
 - **Administration:** role-guarded console for doctor approvals, account control and live platform statistics
-- **Delivery:** route-level code splitting so slow connections download only the page being visited
+- **Delivery:** one root, one `npm start`: Express serves the built client and the API on the same port; route-level code splitting keeps slow connections light
 
 ---
 
@@ -107,7 +124,8 @@ The login page also has one-tap demo buttons for admin, doctor and patient.
 
 ```
 .
-├── client/
+├── client/                     # Vite app root (not a separate npm package)
+│   ├── postcss.config.mjs      # Tailwind + autoprefixer (root-aware config path)
 │   ├── public/                 # PWA manifest, service worker, icons, offline page
 │   └── src/
 │       ├── components/         # Layout, EmergencyButton, ProtectedRoute, UI primitives
@@ -118,18 +136,22 @@ The login page also has one-tap demo buttons for admin, doctor and patient.
 │       ├── pages/              # Landing, auth, Dashboard, Doctors, Booking, Appointments, Availability, Reports, Prescriptions, VideoRoom, SymptomChecker, AdminPanel, Help, 404
 │       ├── App.jsx             # Lazy-loaded routes and role guards
 │       └── main.jsx            # Providers + production service-worker registration
-├── server/
+├── server/                     # Express API (not a separate npm package)
 │   ├── uploads/                # Local report storage
 │   └── src/
 │       ├── config.js           # Environment configuration with dev defaults
-│       ├── app.js / index.js   # Express app and HTTP server
+│       ├── app.js / index.js   # Express app, API routes + built-client serving
 │       ├── controllers/        # Request handlers
 │       ├── data/               # Symptom rules (editable triage logic)
 │       ├── db/                 # SQLite connection + schema + seed script
 │       ├── middleware/         # authenticate, authorize, validation, Multer uploads, error handling
 │       ├── routes/             # /api route modules
 │       └── utils/              # Response envelope and validators
-├── .env.example
+├── dist/                       # Production build, served by `npm start` (generated)
+├── package.json                # The only package.json — all dependencies + scripts
+├── vite.config.mjs             # Vite root = client, output = dist, dev proxy = /api
+├── tailwind.config.mjs         # Root-relative content globs
+├── .env.example                # Copy to .env at the root
 └── README.md
 ```
 
@@ -195,6 +217,8 @@ Rate limiting (20 requests / 15 min) protects the auth endpoints. Public registr
 | API smoke tests (auth, doctors, booking, reports, prescriptions, triage, admin) | All passed |
 | Headless Chrome tests (all five phases, including real uploads and approvals) | All passed |
 | Production build (`npm run build`) | Passes with no chunk-size warning |
+| Single service (`npm start` on one `PORT`) | Verified: `/`, deep SPA routes, `/api/*`, `/health` and PWA assets on the same port |
+| Browser check against the single port | Landing stats load same-origin; no runtime exceptions |
 | Translation key parity (en / hi / te) | 470 keys in each locale |
 
 ---

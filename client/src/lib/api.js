@@ -1,7 +1,8 @@
 import axios from 'axios';
 
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || 'http://localhost:5000/api',
+  // Same-origin by default: Vite proxies /api in dev, Express serves it in production.
+  baseURL: import.meta.env.VITE_API_URL || '/api',
   timeout: 15000,
 });
 
